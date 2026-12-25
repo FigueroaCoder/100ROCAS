@@ -518,36 +518,36 @@ const firebaseConfig={
   messagingSenderId:"73990658693",
   appId:"1:73990658693:web:1cce498a5ece8ba60827ec"
 };
-const P=`ponga villancicos desde noviembre
-adorne el árbol más bonito
-prepare el mejor ponche
-envuelva los regalos más lindos
-se disfrace de Santa para sorprender a los niños
-cante villancicos con más ganas
-se sepa todas las letras de las posadas
-haga las mejores galletas navideñas
-se emocione más al abrir sus regalos
-use el suéter navideño más divertido
-le deje galletas y leche a Santa
-sea el ayudante número uno de Santa
-organice el intercambio de regalos
-llene la casa de lucecitas
-rompa la piñata al primer intento
-junte más dulces de la piñata
-vea la misma película navideña cada año
-haga el brindis más bonito
-dé el abrazo más fuerte a medianoche
-espere despierto a Santa
-regale algo hecho con sus propias manos
-arme el nacimiento más detallado
-tome más chocolate caliente
-sea el primero en desear feliz Navidad
-invente un baile navideño
-convenza a todos de tomarse la foto familiar
-guíe el trineo de Santa sin perderse
-comparta su comida con quien llegue
-haga reír a todos en la cena
-proponga jugar después de la cena`.split('\n');
+const P=`se sirva antes que todos
+abra la puerta porque el zombi se veía buena gente
+se lo gaste todo en una semana
+haga una salida dramática y regrese por sus llaves
+mande un audio eterno
+salga con la ropa al revés
+acapare el karaoke
+pregunte "¿ya llegamos?"
+salude a un maniquí
+use la invisibilidad para escuchar chismes
+se lleve el recalentado a escondidas
+regrese por su cargador en pleno apocalipsis zombi
+compre una isla y no invite a nadie
+guarde un secreto menos de cinco minutos
+olvide silenciar el micrófono
+guarde el control en el refrigerador
+diga "la última y nos vamos" cinco veces
+jure que conoce un atajo
+choque contra una puerta de vidrio
+se teletransporte solo para ir por tacos
+queme el pavo y diga que así va
+se haga amigo de un zombi
+siga guardando las bolsas de regalo siendo millonario
+finja amnesia para no pagar
+se tome cincuenta selfies para subir una
+empuje una puerta que dice "jale"
+rompa algo en la fiesta y lo esconda
+se queme como camarón en la playa
+cante mal creyendo que canta precioso
+hable con animales y se entere de todos los chismes`.split('\n');
 
 let D={},guarda=firebaseConfig.projectId?localStorage:sessionStorage,listo=!firebaseConfig.projectId,me=guarda.u||'',pick=null,editando=false,set,vista='';const vistas=new Set();
 const OPC=['Areli','Claudia','Copo','Gris','Hilda','Jareth','José Luis','Juli','Karev','Matías','Naza','Neymar','Omar','Roberto','Sofi','Uriel','Valeria'];
@@ -596,9 +596,9 @@ function entrar(){
   set('estado',s=>s||{fase:'registro'});
 }
 function votar(k){
-  const i=Object.keys(D.votos3?.[me]||{}).length;
+  const i=Object.keys(D.votos2?.[me]||{}).length;
   if(!pick){pick=k;return render()}
-  const a=pick;pick=null;set(`votos3/${me}/${i}`,()=>({a,b:k}));
+  const a=pick;pick=null;set(`votos2/${me}/${i}`,()=>({a,b:k}));
 }
 var vivos={},prev=null,borr=[],hoja=0;
 const T={A:'Rubí',B:'Esmeralda'},otro=t=>t=='A'?'B':'A';
@@ -609,7 +609,7 @@ function telon(t,sub,fiesta){
 }
 telon('Las Rocas Dijeron','Edición Navidad');
 function tablero(q){
-  const c={};Object.values(D.votos3||{}).forEach(v=>{const r=v[q];if(r)[[r.a,2],[r.b,1]].forEach(([k,p])=>OPC.includes(k)&&(c[k]=(c[k]||0)+p))});
+  const c={};Object.values(D.votos2||{}).forEach(v=>{const r=v[q];if(r)[[r.a,2],[r.b,1]].forEach(([k,p])=>OPC.includes(k)&&(c[k]=(c[k]||0)+p))});
   // los votos se convierten a "100 personas encuestadas" (suman 100 exactos)
   const total=Object.values(c).reduce((a,b)=>a+b,0);if(!total)return [];
   const l=Object.entries(c).map(([k,v])=>({k,p:Math.floor(v*100/total),resto:v*100%total})).sort((a,b)=>b.p-a.p||b.resto-a.resto||a.k.localeCompare(b.k));
@@ -671,10 +671,10 @@ function siguiente(){
   estado(x=>{x.fase=x.g==2?'fin':'corte'});
 }
 const nuevoJuego=()=>estado(s=>{equipos(s);nombrar(s,s.g+1)});
-function baja(k){if(confirm('¿Dar de baja a '+users()[k].nombre+'?')){set('votos3/'+k,()=>null);set('users/'+k,()=>null)}}
+function baja(k){if(confirm('¿Dar de baja a '+users()[k].nombre+'?')){set('votos2/'+k,()=>null);set('users/'+k,()=>null)}}
 function reiniciar(){
   if(!confirm('¿Borrar votos y puntos?'))return;
-  set('votos3',()=>null);jugadores().forEach(k=>{set(`users/${k}/puntos`,()=>0);set(`users/${k}/historial`,()=>null);set(`users/${k}/bolsa`,()=>null)});set('tablero',()=>null);set('estado',()=>({fase:'registro'}));
+  set('votos2',()=>null);jugadores().forEach(k=>{set(`users/${k}/puntos`,()=>0);set(`users/${k}/historial`,()=>null);set(`users/${k}/bolsa`,()=>null)});set('tablero',()=>null);set('estado',()=>({fase:'registro'}));
 }
 function editar(){editando=true;borr=[...preguntas()];hoja=0;pintar()}
 const tomar=()=>document.querySelectorAll('[data-q]').forEach(e=>borr[e.dataset.q]=e.value.trim());
@@ -689,7 +689,7 @@ function pintar(){
   +borr.slice(hoja*10,hoja*10+10).map((q,n)=>{const i=hoja*10+n;return `<div class="r"><b>${n+1}</b><input data-q="${i}" value="${esc(q)}" maxlength="90">${btn('↑',`subir(${i})`,!n)}</div>`}).join('')
   +btn('Guardar cambios','guardar()')+btn('Cancelar','cerrarEditor()')+btn('Restaurar originales','borr=[...P];pintar()');
 }
-const lista=conBaja=>jugadores().map(k=>`<div class="r"><span class="${Date.now()-vivos[k]<60000?'on-line':'off-line'}">${nom(k)}</span><span>${conBaja?Object.keys(D.votos3?.[k]||{}).length+'/30 ':''}${btn('Dar de baja',`baja('${k}')`)}</span></div>`).join('');
+const lista=conBaja=>jugadores().map(k=>`<div class="r"><span class="${Date.now()-vivos[k]<60000?'on-line':'off-line'}">${nom(k)}</span><span>${conBaja?Object.keys(D.votos2?.[k]||{}).length+'/30 ':''}${btn('Dar de baja',`baja('${k}')`)}</span></div>`).join('');
 const orden=()=>jugadores().sort((a,b)=>users()[b].puntos-users()[a].puntos);
 const ranking=()=>orden().map((k,i)=>`<div class="r ${i?'':'sel'}"><span>${i+1}. ${nom(k)}<br><small>${Object.entries(users()[k].historial||{}).map(([g,p])=>`Juego ${+g+1}: ${p}`).join(', ')}</small></span><span>${users()[k].puntos}</span></div>`).join('');
 const segDe=s=>s.step=='robo'?30:15;
@@ -1119,7 +1119,7 @@ function render(){
     h+=`<h2>Jugadores: ${jugadores().length}</h2>`;
     h+=jefe?'<div id="qr"></div>'+lista()+btn('Cerrar registro y abrir encuesta',"estado(s=>{s.fase='encuesta'})",enLinea()<2)+btn('Editar preguntas','editar()'):`<p>${jugadores().map(nom).join(', ')}</p><p>Ya estás dentro. Espera a JEFE.</p>${btn('No soy yo','salir()')}`;
   }else if(s.fase=='encuesta'){
-    const i=Object.keys(D.votos3?.[me]||{}).length;
+    const i=Object.keys(D.votos2?.[me]||{}).length;
     if(jefe)h+='<h2>Encuesta en curso</h2>'+lista(true)+btn('Iniciar el juego','iniciar()',enLinea()<2);
     else if(i<30)h+=`<p>${i+1} de 30</p><h2>¿Quién sería más probable que ${esc(preguntas()[i])}?</h2><p>Elige quién recibe <b>${pick?'1 punto':'2 puntos'}</b></p><div class="g op">${OPC.map(k=>btn(k,`votar('${k}')`,k==pick)).join('')}</div>`+(pick?btn('Cambiar mi primera elección','pick=null;render()'):'');
     else h+='<h2>Terminaste. Mira la pantalla.</h2>';
@@ -1155,7 +1155,7 @@ function render(){
   }
   if(jefe)h+='<p>'+btn('Juego 2: Regalos','rgEmpezar()')+btn('Tablero 3D','tbAbrir()')+btn('Reiniciar juego','reiniciar()')+'</p>';
   $('app').innerHTML=h;
-  const key=[s.fase,s.g,s.q,s.step,s.fase=='encuesta'&&Object.keys(D.votos3?.[me]||{}).length].join();
+  const key=[s.fase,s.g,s.q,s.step,s.fase=='encuesta'&&Object.keys(D.votos2?.[me]||{}).length].join();
   $('app').className=key!=vista?'in':'';vista=key;
   document.querySelectorAll('[data-v]').forEach(e=>{if(!vistas.has(e.dataset.v)){vistas.add(e.dataset.v);e.classList.add('flip')}});
   document.body.className=s.fase=='juego'?'juego':'';
