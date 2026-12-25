@@ -549,8 +549,16 @@ se ponga a bailar primero
 adopte un reno si pudiera
 esté en el celular toda la noche`.split('\n');
 
+const BANCO_EXTRA='sea un policía encubierto\nsea millonario en secreto\nsea el villano de una telenovela\nsea un espía y se delate solo\ntenga una doble vida como cantante de banda\nsea un superhéroe y pierda la capa\nsea un extraterrestre haciéndose pasar por humano\nsea heredero de un castillo y no lo haya contado\nsea un luchador enmascarado los fines de semana\nsea el jefe secreto de los chismes de la familia\nsea famoso en internet sin que nadie lo sepa\nsea un detective para descubrir quién se comió el pastel\nsea agente secreto disfrazado de vendedor de tamales\nsea el verdadero Santa Claus\nsea el Grinch disfrazado\nsea el duende que pierde los regalos\nse quede atorado en la chimenea\nespíe los regalos antes de la medianoche\nse pelee con las luces del árbol y pierda\nrompa la piñata y se quede con todos los dulces\npida posada y no se sepa ni un verso\nse coma las galletas de Santa\nenvuelva un regalo como si fuera un tamal\nhaga llorar a todos con su discurso navideño\nse duerma antes de que den las doce\ntire el árbol de Navidad por accidente\nrenuncie como reno porque Santa no paga aguinaldo\nsiga celebrando Navidad hasta febrero\nse lleve el recalentado a escondidas\nqueme el pavo y diga que así va\nacapare el karaoke\nmande un audio eterno\nolvide silenciar el micrófono\nguarde el control en el refrigerador\ndiga "la última y nos vamos" cinco veces\njure que conoce un atajo\nempuje una puerta que dice "jale"\ncante mal creyendo que canta precioso\nse tome cincuenta selfies para subir una\nsalude muy emocionado a alguien que no lo estaba saludando'.split('\n');
+const norm=t=>String(t).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
+const bancoQ=()=>[...new Map([...P,...BANCO_EXTRA].map(q=>[norm(q),q])).values()];
+const libres=()=>{const u=new Set(borr.map(norm));return bancoQ().filter(q=>!u.has(norm(q)))};
+let cambiando=null;
+function abrirBanco(i){tomar();cambiando=i;pintar();scrollTo(0,0)}
+function elegir(n){const q=libres()[n];if(q)borr[cambiando]=q;cambiando=null;pintar()}
+function volver(){cambiando=null;pintar()}
 let D={},guarda=firebaseConfig.projectId?localStorage:sessionStorage,listo=!firebaseConfig.projectId,me=guarda.u||'',pick=null,editando=false,set,vista='';const vistas=new Set();
-const OPC=['Areli','Claudia','Copo','Gris','Hilda','Jareth','José Luis','Juli','Karev','Matías','Naza','Neymar','Omar','Roberto','Sofi','Uriel','Valeria'];
+const OPC=['Areli','Claudia','Gris','Hilda','Jareth','José Luis','Juli','Karev','Matías','Naza','Neymar','Omar','Roberto','Sofi','Uriel','Valeria'];
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const users=()=>D.users||{},nom=k=>esc(users()[k]?.nombre||'');
@@ -676,17 +684,25 @@ function reiniciar(){
   if(!confirm('¿Borrar votos y puntos?'))return;
   set('votos',()=>null);jugadores().forEach(k=>{set(`users/${k}/puntos`,()=>0);set(`users/${k}/historial`,()=>null);set(`users/${k}/regalos`,()=>null)});set('tab',()=>null);set('estado',()=>({fase:'registro'}));
 }
-function editar(){editando=true;borr=[...preguntas()];hoja=0;pintar()}
+function editar(){editando=true;borr=[...preguntas()];hoja=0;cambiando=null;pintar()}
 const tomar=()=>document.querySelectorAll('[data-q]').forEach(e=>borr[e.dataset.q]=e.value.trim());
 function irHoja(h){tomar();hoja=h;pintar()}
 function subir(i){tomar();[borr[i-1],borr[i]]=[borr[i],borr[i-1]];pintar()}
 function cerrarEditor(){editando=false;render()}
-function guardar(){tomar();if(borr.some(q=>!q))return alert('Hay preguntas vacías');set('preguntas',()=>borr);cerrarEditor()}
+function guardar(){tomar();if(borr.some(q=>!q))return alert('Hay preguntas vacías');
+  const d=borr.findIndex((q,i)=>borr.findIndex(x=>norm(x)==norm(q))!=i);
+  if(d>=0)return alert('Pregunta repetida en Juego '+(Math.floor(d/10)+1)+', número '+(d%10+1));set('preguntas',()=>borr);cerrarEditor()}
 function pintar(){
   $('app').className='';
+  if(cambiando!=null){
+    $('app').innerHTML=`<h1>Banco de preguntas</h1><div class="sub">Juego ${Math.floor(cambiando/10)+1}, pregunta ${cambiando%10+1}: ${esc(borr[cambiando])}</div>`
+    +btn('Volver sin cambiar','volver()')
+    +libres().map((q,n)=>`<div class="r"><span>${esc(q)}</span>${btn('Elegir',`elegir(${n})`)}</div>`).join('');
+    return;
+  }
   $('app').innerHTML='<h1>Preguntas</h1><div class="sub">¿Quién sería más probable que…?</div>'
   +[0,1,2].map(h=>`<button class="${h==hoja?'sel':''}" onclick="irHoja(${h})">Juego ${h+1}</button>`).join('')
-  +borr.slice(hoja*10,hoja*10+10).map((q,n)=>{const i=hoja*10+n;return `<div class="r"><b>${n+1}</b><input data-q="${i}" value="${esc(q)}" maxlength="90">${btn('↑',`subir(${i})`,!n)}</div>`}).join('')
+  +borr.slice(hoja*10,hoja*10+10).map((q,n)=>{const i=hoja*10+n;return `<div class="r"><b>${n+1}</b><input data-q="${i}" value="${esc(q)}" maxlength="90">${btn('Cambiar',`abrirBanco(${i})`)}${btn('↑',`subir(${i})`,!n)}</div>`}).join('')
   +btn('Guardar cambios','guardar()')+btn('Cancelar','cerrarEditor()')+btn('Restaurar originales','borr=[...P];pintar()');
 }
 const lista=conBaja=>jugadores().map(k=>`<div class="r"><span class="${Date.now()-vivos[k]<60000?'on-line':'off-line'}">${nom(k)}</span><span>${conBaja?Object.keys(D.votos?.[k]||{}).length+'/30 ':''}${btn('Dar de baja',`baja('${k}')`)}</span></div>`).join('');
