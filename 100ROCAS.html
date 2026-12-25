@@ -71,6 +71,7 @@ body{isolation:isolate}@keyframes luces{to{transform:rotate(360deg)}}
 .juego .t{animation:marco 3s ease-in-out infinite}@keyframes marco{50%{box-shadow:0 0 46px #d8b76a66}}
 #son{position:fixed;right:8px;bottom:8px;z-index:12}#son button{padding:6px 10px;font-size:13px}
 select{width:100%;max-width:420px}option{background:#2b0510}input[maxlength="80"]{width:100%;max-width:420px}
+.r.bien{border-color:#55d68b}.r.mal{border-color:#ff5a5f}.r.bien .marca{color:#55d68b;font-size:26px}.r.mal .marca{color:#ff5a5f;font-size:26px}
 /* tema tinto */
 body{background:radial-gradient(120% 80% at 50% 0,#8a1836,#4a0a1c 45%,#1c030a) fixed #1c030a;border-top-width:3px}
 body:after{background:conic-gradient(from 0deg,transparent,#f0d99918 25deg,transparent 50deg,transparent 120deg,#ff5a7a1c 145deg,transparent 170deg,transparent 240deg,#f0d99918 265deg,transparent 290deg)}
@@ -375,13 +376,19 @@ function contar(){
     const paso=t=>{const p=Math.max(0,Math.min(1,(t-t0)/900));e.textContent=Math.round(de+(a-de)*p);if(p<1)requestAnimationFrame(paso)};paso(t0)});
 }
 function escenas(s){
-  const a=prev;prev={fase:s.fase,g:s.g,q:s.q,step:s.step,x:s.strikes,r:Object.keys(s.rev||{}).length,p:s.pozo,rr:s.rg?.r};
+  const a=prev;prev={fase:s.fase,g:s.g,q:s.q,step:s.step,x:s.strikes,r:Object.keys(s.rev||{}).length,p:s.pozo,rr:s.rg?.r,rp:s.rg?.rev?.p,rn:s.rg?.rev?.n};
   if(!a)return;
   if(s.fase.startsWith('rg_')){
     if(a.fase!=s.fase||a.rr!=s.rg.r){
       if(s.fase=='rg_fin'){sonido('gana');chispas(150);telon(rgGanadores(s),'Quien más conoce a todos',true)}
-      else{sonido('pasa');telon(s.fase=='rg_escribir'?'¿Quién regala qué?':'Ronda '+(s.rg.r+1),s.fase=='rg_escribir'?'Escribe tus 3 regalos':'Adivina quién y a quién')}
-    }
+      else{
+        sonido('pasa');
+        telon(s.fase=='rg_revision'?'Resultados':'Ronda '+(s.rg.r+1),s.fase=='rg_escribir'?'Nuevos regalos y presupuestos':s.fase=='rg_adivinar'?'Adivina quién y a quién':'Ronda '+(s.rg.r+1));
+      }
+    }else if(s.fase=='rg_revision'&&s.rg.rev.p==a.rp&&s.rg.rev.n>a.rn){
+      const j=s.rg.rev.n-1,i=Math.floor(j/2),k=rgOrden(s)[s.rg.rev.p],d=rgDato(s,s.rg.lista[k][i]),x=rgResp(s,k)?.[i]||{};
+      if(j%2?x.p==d.a:x.d==d.de){sonido('acierto');chispas(40);flota('✔')}else fallo();
+    }else if(s.fase=='rg_revision'&&s.rg.rev.p!=a.rp)sonido('pasa');
     return;
   }
   if(s.fase=='juego'){
@@ -410,102 +417,146 @@ const pesos=m=>m>=1e6?'$'+m/1e6+(m==1e6?' millón':' millones'):'$'+m.toLocaleSt
 const azar=a=>{const l=[...a];for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]]}return l};
 const limpio=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 let borrRg={},borrAd={};
+// cada ronda: nuevas personas y presupuestos para todos
+function rgPlan(){
+  const plan={};
+  jugadores().forEach(k=>{
+    const yo=limpio(users()[k].nombre),otros=OPC.filter(o=>yo!=limpio(o)&&!yo.startsWith(limpio(o)+' '));
+    const quien=azar(otros).slice(0,3),montos=azar(MONTOS.map(g=>azar(g)[0]));
+    plan[k]=quien.map((a,i)=>({a,m:montos[i]}));
+  });
+  return plan;
+}
 function rgEmpezar(){
   if(enLinea()<3)return alert('Se necesitan al menos 3 jugadores en línea');
   if(!confirm('¿Empezar el juego de regalos?'))return;
   estado(s=>{
-    const antes=s.fase.startsWith('rg_')?s.antes:JSON.parse(JSON.stringify(s)),plan={};
-    jugadores().forEach(k=>{
-      const yo=limpio(users()[k].nombre),otros=OPC.filter(o=>yo!=limpio(o)&&!yo.startsWith(limpio(o)+' '));
-      const quien=azar(otros).slice(0,3),montos=azar(MONTOS.map(g=>azar(g)[0]));
-      plan[k]=quien.map((a,i)=>({a,m:montos[i]}));
-    });
+    const antes=s.fase.startsWith('rg_')?s.antes:JSON.parse(JSON.stringify(s));
     Object.keys(s).forEach(x=>delete s[x]);
-    Object.assign(s,{fase:'rg_escribir',antes,rg:{id:Date.now(),plan,r:0}});
+    Object.assign(s,{fase:'rg_escribir',antes,rg:{id:Date.now(),r:0,plan:rgPlan(),pts:{}}});
   });
 }
 const rgSalir=()=>confirm('¿Salir del juego de regalos?')&&estado(s=>{const a=s.antes||{fase:'registro'};Object.keys(s).forEach(x=>delete s[x]);Object.assign(s,a)});
-const rgEnvio=(s,k)=>{const x=D.rgR?.[k];return x?.id==s.rg.id?x.t:null};
-const rgResp=(s,k,r)=>{const x=D.rgG?.[k]?.[r];return x?.id==s.rg.id?x.g:null};
+const rid=s=>s.rg.id+'-'+s.rg.r;
+const rgEnvio=(s,k)=>{const x=D.rgR?.[k];return x?.id==rid(s)?x.t:null};
+const rgResp=(s,k)=>{const x=D.rgG?.[k];return x?.id==rid(s)?x.g:null};
 // un regalo se identifica como "jugador|numero"
 function rgDato(s,id){const [k,i]=id.split('|');return {de:k,...s.rg.plan[k][i],t:rgEnvio(s,k)?.[i]||''}}
 function rgAdivinar(){
   estado(s=>{
     if(s.fase!='rg_escribir')return;
     const todos=Object.keys(s.rg.plan).flatMap(k=>rgEnvio(s,k)?[0,1,2].map(i=>k+'|'+i):[]);
-    const listas={};
-    Object.keys(s.rg.plan).forEach(k=>{
-      const l=azar(todos.filter(id=>id.split('|')[0]!=k)),n=Math.min(3,l.length);listas[k]={};
-      for(let r=0;r<RONDAS;r++)listas[k][r]=Array.from({length:n},(_,i)=>l[(r*n+i)%l.length]);
-    });
-    s.rg.listas=listas;s.rg.r=0;s.fase='rg_adivinar';
+    s.rg.lista={};
+    Object.keys(s.rg.plan).forEach(k=>s.rg.lista[k]=azar(todos.filter(id=>id.split('|')[0]!=k)).slice(0,3));
+    s.fase='rg_adivinar';
   });
 }
-const rgSiguiente=r=>estado(s=>{if(s.fase!='rg_adivinar'||s.rg.r!=r)return;if(r<RONDAS-1)s.rg.r++;else s.fase='rg_fin'});
 function rgMandar(){
   const s=D.estado;if(s.fase!='rg_escribir')return;
-  const t=[0,1,2].map(i=>(borrRg[s.rg.id+'|'+i]||'').trim());
+  const t=[0,1,2].map(i=>(borrRg[rid(s)+'|'+i]||'').trim());
   if(t.some(x=>!x))return alert('Escribe los 3 regalos');
-  document.activeElement?.blur();set('rgR/'+me,()=>({id:s.rg.id,t}));
+  document.activeElement?.blur();set('rgR/'+me,()=>({id:rid(s),t}));
 }
 function rgContestar(){
   const s=D.estado;if(s.fase!='rg_adivinar')return;
-  const r=s.rg.r,l=s.rg.listas[me]?.[r]||[];
-  const g=l.map((_,i)=>({d:borrAd[[s.rg.id,r,i,'d']]||'',p:borrAd[[s.rg.id,r,i,'p']]||''}));
+  const l=s.rg.lista?.[me]||[];
+  const g=l.map((_,i)=>({d:borrAd[[rid(s),i,'d']]||'',p:borrAd[[rid(s),i,'p']]||''}));
   if(g.some(x=>!x.d||!x.p)&&!confirm('Te faltan respuestas. ¿Enviar así?'))return;
-  set(`rgG/${me}/${r}`,()=>({id:s.rg.id,g}));
+  set('rgG/'+me,()=>({id:rid(s),g}));
 }
-function rgPuntos(s,k,r){
-  const l=s.rg.listas?.[k]?.[r]||[],g=rgResp(s,k,r)||[];
-  return l.reduce((total,id,i)=>{const d=rgDato(s,id),x=g[i]||{},n=(x.d==d.de)+(x.p==d.a);return total+(n==2?500:n==1?100:0)},0);
+// marcas: cuántas respuestas van reveladas (2 por regalo: quién y a quién)
+function rgPuntos(s,k,marcas=99){
+  const l=s.rg.lista?.[k]||[],g=rgResp(s,k)||[];
+  return l.reduce((total,id,i)=>{const d=rgDato(s,id),x=g[i]||{},n=(marcas>2*i&&x.d==d.de)+(marcas>2*i+1&&x.p==d.a);return total+(n==2?500:n==1?100:0)},0);
 }
-function rgTabla(s,hasta){
-  const rondas=Array.from({length:hasta},(_,r)=>r);
-  const l=Object.keys(s.rg.plan).filter(k=>users()[k]).map(k=>{const p=rondas.map(r=>rgPuntos(s,k,r));return {k,p,t:p.reduce((a,b)=>a+b,0)}}).sort((a,b)=>b.t-a.t);
-  return l.map(x=>`<div class="r ${x.t&&x.t==l[0].t?'sel':''}"><span>${1+l.filter(y=>y.t>x.t).length}. ${nom(x.k)}<br><small>${x.p.map((p,r)=>`Ronda ${r+1}: ${p}`).join(', ')}</small></span><span>${x.t}</span></div>`).join('');
+// ===== Revisión jugador por jugador =====
+const rgOrden=s=>Object.keys(s.rg.plan).filter(k=>users()[k]&&s.rg.lista?.[k]?.length);
+const rgRevisar=()=>estado(s=>{if(s.fase=='rg_adivinar'){s.rg.rev={p:0,n:0};s.fase='rg_revision'}});
+function rgAvanzar(r,p){
+  estado(s=>{
+    if(s.fase!='rg_revision'||s.rg.r!=r||s.rg.rev.p!=p)return;
+    if(p+1<rgOrden(s).length){s.rg.rev={p:p+1,n:0};return}
+    s.rg.pts=s.rg.pts||{};
+    rgOrden(s).forEach(k=>s.rg.pts[k]={...s.rg.pts[k],[r]:rgPuntos(s,k)});
+    if(r<RONDAS-1){s.rg.r++;s.rg.plan=rgPlan();s.rg.lista=null;s.rg.rev=null;s.fase='rg_escribir'}else s.fase='rg_fin';
+  });
+}
+let rgReloj='';
+function rgAuto(s){
+  const {p,n}=s.rg.rev,k=rgOrden(s)[p],key=[rid(s),p,n].join();
+  if(!k||n>=2*s.rg.lista[k].length||rgReloj==key)return;
+  rgReloj=key;
+  setTimeout(()=>estado(x=>{if(x.fase=='rg_revision'&&rid(x)+''==rid(s)&&x.rg.rev.p==p&&x.rg.rev.n==n)x.rg.rev.n++}),n?1800:p?1500:3000);
+}
+const rgTotal=(s,k)=>Object.values(s.rg.pts?.[k]||{}).reduce((a,b)=>a+b,0);
+function rgTabla(s){
+  const l=Object.keys(s.rg.plan).filter(k=>users()[k]).map(k=>({k,t:rgTotal(s,k)})).sort((a,b)=>b.t-a.t);
+  return l.map(x=>`<div class="r ${x.t&&x.t==l[0].t?'sel':''}"><span>${1+l.filter(y=>y.t>x.t).length}. ${nom(x.k)}<br><small>${Object.entries(s.rg.pts?.[x.k]||{}).map(([r,p])=>`Ronda ${+r+1}: ${p}`).join(', ')}</small></span><span>${x.t}</span></div>`).join('');
 }
 function rgGanadores(s){
-  const l=Object.keys(s.rg.plan).filter(k=>users()[k]).map(k=>({k,t:[0,1,2,3,4].reduce((a,r)=>a+rgPuntos(s,k,r),0)}));
+  const l=Object.keys(s.rg.plan).filter(k=>users()[k]).map(k=>({k,t:rgTotal(s,k)}));
   const max=Math.max(...l.map(x=>x.t));return l.filter(x=>x.t==max).map(x=>nom(x.k)).join(' y ');
+}
+function rgRevision(s){
+  const orden=rgOrden(s),{p,n}=s.rg.rev,k=orden[p];
+  if(!k)return '';
+  const g=rgResp(s,k)||[];
+  const marca=(j,titulo,dio,era,ok)=>{
+    if(n<=j)return `<div class="r"><span>${titulo}: <b>${dio}</b></span><span>…</span></div>`;
+    return `<div class="r ${ok?'bien':'mal'} ${n==j+1?'flip':''}"><span>${titulo}: <b>${dio}</b>${ok?'':`<br><small>Era: ${era}</small>`}</span><span class="marca">${ok?'✔':'✖'}</span></div>`;
+  };
+  return `<h2>${nom(k)} (${p+1} de ${orden.length})</h2>`+s.rg.lista[k].map((id,i)=>{
+    const d=rgDato(s,id),x=g[i]||{};
+    return `<div class="t"><p><b>${pesos(d.m)}</b>: ${esc(d.t)}</p>${marca(2*i,'Lo regala',nom(x.d)||'Sin respuesta',nom(d.de),x.d==d.de)}${marca(2*i+1,'Para',esc(x.p||'Sin respuesta'),d.a,x.p==d.a)}</div>`;
+  }).join('')+`<h2>Ronda: ${rgPuntos(s,k,n)} · Total: ${rgTotal(s,k)+rgPuntos(s,k,n)}</h2>`;
 }
 const rgEstados=listo_=>Object.keys(D.estado.rg.plan).filter(k=>users()[k]).map(k=>`<div class="r ${listo_(k)?'sel':''}"><span>${nom(k)}</span><span>${listo_(k)?'✔':'…'}</span></div>`).join('');
 function rgRender(s,jefe,h){
-  const app=$('app'),r=s.rg.r,id=s.rg.id;
-  const enviado=s.fase=='rg_escribir'?!!rgEnvio(s,me):!!rgResp(s,me,r);
+  const app=$('app'),r=s.rg.r,id=rid(s);
+  const enviado=s.fase=='rg_escribir'?!!rgEnvio(s,me):!!rgResp(s,me);
+  if(jefe&&s.fase=='rg_revision')rgAuto(s);
   // el jugador no se redibuja mientras escribe o elige
-  const key=[s.fase,id,r,enviado].join();
+  const key=[s.fase,id,enviado,s.rg.rev?.p,s.rg.rev?.n].join();
   if(!jefe&&app.dataset.rg==key)return;
   app.dataset.rg=key;document.body.className='';app.style.zoom='';
   h=h.replace('Edición Navidad','¿Quién regala qué?');
-  const plan=s.rg.plan[me];
+  const plan=s.rg.plan[me],titulo=`<h2>Ronda ${r+1} de ${RONDAS}</h2>`;
   if(s.fase=='rg_escribir'){
+    h+=titulo;
     if(jefe){
       const faltan=Object.keys(s.rg.plan).some(k=>users()[k]&&!rgEnvio(s,k));
-      h+='<h2>Escribiendo regalos</h2>'+rgEstados(k=>rgEnvio(s,k))+btn('Empezar a adivinar','rgAdivinar()',faltan)+(faltan?btn('Empezar sin esperar',"confirm('Faltan jugadores. ¿Empezar así?')&&rgAdivinar()"):'');
+      h+='<p>Escribiendo regalos</p>'+rgEstados(k=>rgEnvio(s,k))+btn('Empezar a adivinar','rgAdivinar()',faltan)+(faltan?btn('Empezar sin esperar',"confirm('Faltan jugadores. ¿Empezar así?')&&rgAdivinar()"):'')+(r?'<h2>Puntos</h2>'+rgTabla(s):'');
     }else if(!plan)h+='<h2>Mira la pantalla</h2>';
     else if(enviado)h+='<h2>Regalos enviados. Espera a los demás.</h2>';
     else h+='<h2>¿Qué le regalarías?</h2>'+plan.map((x,i)=>`<div class="t"><h2>${x.a}</h2><p>Presupuesto: <b>${pesos(x.m)}</b></p><input maxlength="80" placeholder="Tu regalo" value="${esc(borrRg[id+'|'+i]||'')}" oninput="borrRg['${id}|${i}']=this.value"></div>`).join('')+btn('Enviar regalos','rgMandar()');
   }else if(s.fase=='rg_adivinar'){
-    h+=`<h2>Ronda ${r+1} de ${RONDAS}</h2>`;
+    h+=titulo;
     if(jefe){
-      h+=rgEstados(k=>rgResp(s,k,r))+btn(r<RONDAS-1?'Siguiente ronda':'Ver ganador',`rgSiguiente(${r})`)+(r?'<h2>Puntos</h2>'+rgTabla(s,r):'');
+      h+='<p>Adivinando</p>'+rgEstados(k=>rgResp(s,k))+btn('Revisar respuestas','rgRevisar()');
     }else{
-      const l=s.rg.listas[me]?.[r];
-      if(!l)h+='<h2>Mira la pantalla</h2>';
-      else if(enviado)h+='<h2>Respuestas enviadas. Espera a los demás.</h2>'+(r?rgTabla(s,r):'');
+      const l=s.rg.lista?.[me];
+      if(!l?.length)h+='<h2>Mira la pantalla</h2>';
+      else if(enviado)h+='<h2>Respuestas enviadas. Espera a los demás.</h2>';
       else{
         const dan=Object.keys(s.rg.plan).filter(k=>k!=me&&users()[k]&&rgEnvio(s,k));
-        const lista=(i,c,titulo,ops)=>{const k=[id,r,i,c].join();return `<select aria-label="${titulo}" onchange="borrAd['${k}']=this.value"><option value="">${titulo}</option>${ops.map(([v,n])=>`<option value="${v}" ${borrAd[k]==v?'selected':''}>${n}</option>`).join('')}</select>`};
+        const lista=(i,c,texto,ops)=>{const k=[id,i,c].join();return `<select aria-label="${texto}" onchange="borrAd['${k}']=this.value"><option value="">${texto}</option>${ops.map(([v,n])=>`<option value="${v}" ${borrAd[k]==v?'selected':''}>${n}</option>`).join('')}</select>`};
         h+=l.map((g,i)=>{const d=rgDato(s,g);return `<div class="t"><p>Presupuesto: <b>${pesos(d.m)}</b></p><h2>${esc(d.t)}</h2>${lista(i,'d','¿Quién lo regala?',dan.map(k=>[esc(k),nom(k)]))}${lista(i,'p','¿A quién?',OPC.map(o=>[o,o]))}</div>`}).join('')+btn('Enviar respuestas','rgContestar()');
       }
     }
+  }else if(s.fase=='rg_revision'){
+    const p=s.rg.rev.p,ultimo=p+1>=rgOrden(s).length;
+    h+=titulo+rgRevision(s);
+    if(jefe)h+=btn(!ultimo?'Siguiente jugador':r<RONDAS-1?'Siguiente ronda':'Ver ganador',`rgAvanzar(${r},${p})`);
   }else{
-    h+=`<h2>Quien más conoce a todos: ${rgGanadores(s)}</h2>`+rgTabla(s,RONDAS)+'<h2>Las respuestas</h2>'
-      +Object.keys(s.rg.plan).filter(k=>users()[k]&&rgEnvio(s,k)).map(k=>`<div class="t"><h2>${nom(k)}</h2>${s.rg.plan[k].map((x,i)=>`<div class="r"><span>${x.a}: ${esc(rgEnvio(s,k)[i])}</span><span>${pesos(x.m)}</span></div>`).join('')}</div>`).join('');
+    h+=`<h2>Quien más conoce a todos: ${rgGanadores(s)}</h2>`+rgTabla(s);
     if(jefe)h+=btn('Jugar otra vez','rgEmpezar()');
   }
   if(jefe)h+='<p>'+btn('Salir de regalos','rgSalir()')+'</p>';
   app.innerHTML=h;app.className='';
+  if(s.fase=='rg_revision'){
+    const z=Math.max(.65,Math.min(1,(innerHeight-6)/document.querySelector('main').scrollHeight));
+    app.style.zoom=z;scrollTo(0,0);
+  }
 }
 function render(){
   if(!listo)return;
