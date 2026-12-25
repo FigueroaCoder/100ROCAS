@@ -150,7 +150,7 @@ se ponga a bailar primero
 adopte un reno si pudiera
 esté en el celular toda la noche`.split('\n');
 
-let D={},me=sessionStorage.u||'',pick=null,editando=false,set,vista='';const vistas=new Set();
+let D={},guarda=firebaseConfig.projectId?localStorage:sessionStorage,listo=!firebaseConfig.projectId,me=guarda.u||'',pick=null,editando=false,set,vista='';const vistas=new Set();
 const OPC=['Areli','Claudia','Copo','Gris','Hilda','Jareth','José Luis','Juli','Karev','Matías','Naza','Neymar','Omar','Roberto','Sofi','Uriel','Valeria'];
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -174,7 +174,7 @@ if(firebaseConfig.projectId){
   const latir=()=>users()[me]&&pr.doc(me).set({t:Date.now()});
   setInterval(latir,20000);setInterval(()=>me=='jefe'&&render(),15000);
   pr.onSnapshot(q=>{q.forEach(d=>vivos[d.id]=d.data().t);if(me=='jefe')render();else if(!vivos[me])latir()});
-  R.onSnapshot(s=>{D=s.data()||{};render()},e=>$('app').textContent='Sin permiso en la base: '+e.message);
+  R.onSnapshot(s=>{D=s.data()||{};listo=true;render()},e=>$('app').textContent='Sin permiso en la base: '+e.message);
 }else{
   const leer=()=>JSON.parse(localStorage.fam||'{}');
   set=(p,f)=>{const d=leer(),a=p.split('/'),last=a.pop();let o=d;a.forEach(k=>o=o[k]??={});
@@ -190,7 +190,7 @@ function entrar(){
   if(k=='jefe'&&p!='jefe')return alert('Clave incorrecta');
   if(u&&u.pass!=p)return alert('Ese nombre ya existe con otra clave');
   if(!u&&k!='jefe'&&D.estado&&D.estado.fase!='registro')return alert('El registro ya cerró');
-  me=sessionStorage.u=k;
+  me=guarda.u=k;
   set('users/'+k,x=>x||{nombre:n,pass:p,puntos:0});
   set('estado',s=>s||{fase:'registro'});
 }
@@ -341,6 +341,9 @@ function completa(){
   if(p&&!document.fullscreenElement&&!document.webkitFullscreenElement)try{p.call(d)?.catch?.(()=>{})}catch(e){}
 }
 document.addEventListener('click',e=>{if(e.target.closest('[onclick="entrar()"],#full'))completa()});
+const salir=()=>{delete guarda.u;location.reload()};
+function red(){let e=$('red');if(!e){e=document.createElement('div');e.id='red';e.textContent='Sin internet. Reconectando…';e.style.cssText='position:fixed;left:0;right:0;top:0;z-index:20;padding:8px;background:#000d;color:#ffe29a';document.body.append(e)}e.hidden=navigator.onLine}
+addEventListener('offline',red);addEventListener('online',red);
 function cortinas(){
   ['izq','der'].forEach(l=>{const e=document.createElement('div');e.className='cortina '+l;document.body.append(e);setTimeout(()=>e.remove(),2900)});
 }
@@ -375,6 +378,7 @@ function escenas(s){
   }
 }
 function render(){
+  if(!listo)return;
   const s=D.estado||{fase:'registro'},jefe=me=='jefe';
   if(users()[me])escenas(s);
   if(editando)return;
@@ -385,7 +389,7 @@ function render(){
   }
   if(s.fase=='registro'){
     h+=`<h2>Jugadores: ${jugadores().length}</h2>`;
-    h+=jefe?'<div id="qr"></div>'+lista()+btn('Cerrar registro y abrir encuesta',"estado(s=>{s.fase='encuesta'})",jugadores().length<4)+btn('Editar preguntas','editar()'):`<p>${jugadores().map(nom).join(', ')}</p><p>Ya estás dentro. Espera a JEFE.</p>`;
+    h+=jefe?'<div id="qr"></div>'+lista()+btn('Cerrar registro y abrir encuesta',"estado(s=>{s.fase='encuesta'})",jugadores().length<4)+btn('Editar preguntas','editar()'):`<p>${jugadores().map(nom).join(', ')}</p><p>Ya estás dentro. Espera a JEFE.</p>${btn('No soy yo','salir()')}`;
   }else if(s.fase=='encuesta'){
     const i=Object.keys(D.votos?.[me]||{}).length;
     if(jefe)h+='<h2>Encuesta en curso</h2>'+lista(true)+btn('Iniciar el juego','iniciar()');
