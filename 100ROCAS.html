@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#4a0a1c">
 <title>Las Rocas Dijeron</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -88,7 +90,22 @@ button[onclick^="darTurno"]:after,button[onclick="iniciar()"]:after,button[oncli
 @keyframes destello{from{transform:translateX(-100%)}60%,to{transform:translateX(100%)}}
 .onda{position:fixed;width:20px;height:20px;margin:-10px;border-radius:50%;border:2px solid #ffe29a;z-index:15;pointer-events:none;animation:onda .6s ease-out forwards}
 @keyframes onda{to{transform:scale(6);opacity:0}}
-</style></head><body><div id="telon"></div><div id="son"></div><div id="equis">✖</div><main id="app">Cargando…</main>
+/* todos los dispositivos */
+html{-webkit-text-size-adjust:100%;overflow-x:hidden}
+body{min-height:100dvh;touch-action:manipulation;overflow-x:hidden}
+main{padding-top:max(14px,env(safe-area-inset-top));padding-bottom:max(14px,env(safe-area-inset-bottom));overflow-wrap:anywhere}
+#son{bottom:max(8px,env(safe-area-inset-bottom))}
+@media(max-width:600px){
+main{padding-left:10px;padding-right:10px}h1{font-size:34px}h1+.sub{margin-bottom:8px;padding-bottom:8px}h2{font-size:22px;margin:10px 0}
+input{width:100%;margin:5px 0}.r{padding:9px 12px;margin:5px 0;gap:8px}button{padding:11px 10px}
+.g{grid-template-columns:1fr 1fr}.op{grid-template-columns:repeat(3,minmax(0,1fr))}.op button{margin:3px;font-size:15px}
+.juego main{padding-top:max(4px,env(safe-area-inset-top))}.juego h2{font-size:19px;margin:3px 0}.juego p,.juego small{font-size:13px}
+.juego .r{padding:5px 10px;margin:3px 0}.juego .t{padding:9px 12px;margin:5px 0}.juego .t .r{font-size:15px}
+.juego .op button{padding:8px 2px;margin:2px;font-size:14px}
+.marc{min-height:54px;gap:24px}.marc .x{font-size:30px}#reloj{width:50px;height:50px;font-size:18px}
+#qr img{width:180px}.flota{font-size:80px}
+}
+</style></head><body><div id="telon"></div><div id="son"></div><button id="full" aria-label="Pantalla completa" style="position:fixed;right:4px;top:max(4px,env(safe-area-inset-top));z-index:12;padding:2px 8px;margin:0;opacity:.6">⛶</button><div id="equis">✖</div><main id="app">Cargando…</main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -319,6 +336,11 @@ function flota(t){const e=document.createElement('div');e.className='flota';e.te
 function fallo(){const e=$('equis'),m=document.querySelector('main');e.className=m.className='';void e.offsetWidth;e.className='on';m.className='tiembla';sonido('error')}
 for(let i=0;i<45;i++){const e=document.createElement('i');e.className='copo';const z=2+Math.random()*5;
   e.style.cssText=`left:${Math.random()*100}vw;width:${z}px;height:${z}px;animation-duration:${8+Math.random()*12}s;animation-delay:-${Math.random()*20}s`;document.body.append(e)}
+function completa(){
+  const d=document.documentElement,p=d.requestFullscreen||d.webkitRequestFullscreen;
+  if(p&&!document.fullscreenElement&&!document.webkitFullscreenElement)try{p.call(d)?.catch?.(()=>{})}catch(e){}
+}
+document.addEventListener('click',e=>{if(e.target.closest('[onclick="entrar()"],#full'))completa()});
 function cortinas(){
   ['izq','der'].forEach(l=>{const e=document.createElement('div');e.className='cortina '+l;document.body.append(e);setTimeout(()=>e.remove(),2900)});
 }
@@ -393,7 +415,10 @@ function render(){
   document.querySelectorAll('[data-v]').forEach(e=>{if(!vistas.has(e.dataset.v)){vistas.add(e.dataset.v);e.classList.add('flip')}});
   document.body.className=s.fase=='juego'?'juego':'';
   $('app').style.zoom='';
-  if(jefe&&s.fase=='juego'){const alto=document.querySelector('main').scrollHeight;if(alto>innerHeight-4)$('app').style.zoom=(innerHeight-8)/alto;scrollTo(0,0)}
+  if(s.fase=='juego'||(s.fase=='encuesta'&&!jefe)){
+    const alto=document.querySelector('main').scrollHeight;
+    const z=Math.max(.7,Math.min((innerHeight-6)/alto,jefe?Math.max(1,Math.min(1.6,innerWidth/1100)):1));
+    $('app').style.zoom=z;scrollTo(0,0)}
   tic();contar();
   if($('qr'))new QRCode($('qr'),{text:location.href.split('#')[0],width:220,height:220});
 }
