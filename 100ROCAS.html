@@ -19,7 +19,7 @@ button{cursor:pointer}button:hover:enabled{border-color:var(--g);transform:trans
 button:active:enabled{transform:scale(.97)}button:disabled{opacity:.3;cursor:default}
 :focus-visible{outline:2px solid var(--g);outline-offset:2px}
 textarea{width:100%;height:340px}
-button[onclick="entrar()"],button[onclick="iniciar()"],button[onclick="siguiente()"],button[onclick^="darTurno"],button[onclick^="estado"],button[onclick="nuevoJuego()"]{background:linear-gradient(135deg,#f0d999,#b8934a);color:#14100a;border:0}
+button[onclick="entrar()"],button[onclick="iniciar()"],button[onclick="siguiente()"],button[onclick^="darTurno"],button[onclick^="estado"],button[onclick="nuevoJuego()"],button[onclick="comenzar()"],button[onclick="ponerNombre()"]{background:linear-gradient(135deg,#f0d999,#b8934a);color:#14100a;border:0}
 button[onclick="buzz()"]{width:190px;height:190px;border-radius:50%;font-size:26px;display:block;margin:16px auto;box-shadow:0 0 0 10px #d8b76a22,0 16px 40px #0009}
 .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .t{background:#0b1c18cc;border:1px solid var(--g);border-radius:16px;padding:14px;margin:18px 0;box-shadow:0 30px 70px #0008,inset 0 0 40px #d8b76a14}
@@ -222,7 +222,16 @@ function equipos(s){
   s.equipos={A:[],B:[]};o.forEach((x,i)=>s.equipos[[0,3].includes(i%4)?'A':'B'].push(x.k));
   s.marcador={A:0,B:0};s.n={A:0,B:0};
 }
-function iniciar(){if(jugadores().length<4)return alert('Se necesitan al menos 4 jugadores');estado(s=>{equipos(s);ronda(s,0,0)})}
+const enLinea=()=>jugadores().filter(k=>!firebaseConfig.projectId||Date.now()-vivos[k]<60000).length;
+const tn=(s,e)=>s.nombres?.[e]?esc(s.nombres[e]):T[e];
+let borrNom='';
+function nombrar(s,g){const azar=l=>l[Math.floor(Math.random()*l.length)];Object.assign(s,{fase:'nombres',g,nombres:null,autor:{A:azar(s.equipos.A),B:azar(s.equipos.B)}})}
+function iniciar(){if(enLinea()<2)return alert('Se necesitan al menos 2 jugadores en línea');estado(s=>{equipos(s);nombrar(s,0)})}
+function ponerNombre(){
+  const v=borrNom.trim().slice(0,20);if(!v)return alert('Escribe un nombre');document.activeElement?.blur();borrNom='';
+  estado(s=>{const t=['A','B'].find(e=>s.autor?.[e]==me);if(s.fase=='nombres'&&t){s.nombres=s.nombres||{};s.nombres[t]=v}});
+}
+const comenzar=()=>estado(s=>{if(s.fase=='nombres')ronda(s,s.g,0)});
 const darTurno=t=>estado(s=>{if(s.step=='espera'){s.control=t;s.step='turnos';s.tid=(s.tid||0)+1}});
 function turno(s){
   if(s.step=='robo')return s.ladron;
@@ -252,7 +261,7 @@ function siguiente(){
   ['A','B'].forEach(t=>s.equipos[t].forEach(k=>set(`users/${k}/puntos`,p=>(p||0)+s.marcador[t])));
   estado(x=>{x.fase=x.g==2?'fin':'corte'});
 }
-const nuevoJuego=()=>estado(s=>{const g=s.g+1;equipos(s);ronda(s,g,0)});
+const nuevoJuego=()=>estado(s=>{equipos(s);nombrar(s,s.g+1)});
 function baja(k){if(confirm('¿Dar de baja a '+users()[k].nombre+'?')){set('votos/'+k,()=>null);set('users/'+k,()=>null)}}
 function reiniciar(){
   if(!confirm('¿Borrar votos y puntos?'))return;
@@ -366,22 +375,22 @@ function escenas(s){
       if(a.step!=s.step){if(s.step=='turnos')sonido('turno');if(s.step=='robo')sonido('robo');if(s.step=='fin'&&a.step=='robo'&&s.gano==s.control){sonido('gana');chispas(120)}}
     }else sonido('pasa');
     if(a.fase!='juego')cortinas();
-    if(a.fase!='juego')telon('Juego '+(s.g+1),'Rubí contra Esmeralda');
+    if(a.fase!='juego')telon('Juego '+(s.g+1),tn(s,'A')+' contra '+tn(s,'B'));
     else if(a.q!=s.q)telon('Pregunta '+(s.q+1));
     else if(a.step!=s.step&&s.step=='robo')telon('Robo de puntos','Decide '+nom(s.ladron));
-    else if(a.step!=s.step&&s.step=='fin')telon(T[s.gano],'se queda con '+s.pozo+' puntos');
+    else if(a.step!=s.step&&s.step=='fin')telon(tn(s,s.gano),'se queda con '+s.pozo+' puntos');
   }else if(a.fase!=s.fase&&(s.fase=='corte'||s.fase=='fin')){
     sonido('gana');chispas(150);
     const {A,B}=s.marcador;
     if(s.fase=='fin')telon(nom(orden()[0]),'Gran ganador de la noche',true);
-    else telon(A==B?'Empate':'Gana '+T[A>B?'A':'B'],A+' a '+B,true);
+    else telon(A==B?'Empate':'Gana '+tn(s,A>B?'A':'B'),A+' a '+B,true);
   }
 }
 function render(){
   if(!listo)return;
   const s=D.estado||{fase:'registro'},jefe=me=='jefe';
   if(users()[me])escenas(s);
-  if(editando)return;
+  if(editando||(s.fase=='nombres'&&document.activeElement?.id=='nom'))return;
   let h='<h1>Las Rocas Dijeron</h1><div class="sub">Edición Navidad</div>';
   if(!users()[me]){
     if($('n'))return;
@@ -389,19 +398,25 @@ function render(){
   }
   if(s.fase=='registro'){
     h+=`<h2>Jugadores: ${jugadores().length}</h2>`;
-    h+=jefe?'<div id="qr"></div>'+lista()+btn('Cerrar registro y abrir encuesta',"estado(s=>{s.fase='encuesta'})",jugadores().length<4)+btn('Editar preguntas','editar()'):`<p>${jugadores().map(nom).join(', ')}</p><p>Ya estás dentro. Espera a JEFE.</p>${btn('No soy yo','salir()')}`;
+    h+=jefe?'<div id="qr"></div>'+lista()+btn('Cerrar registro y abrir encuesta',"estado(s=>{s.fase='encuesta'})",enLinea()<2)+btn('Editar preguntas','editar()'):`<p>${jugadores().map(nom).join(', ')}</p><p>Ya estás dentro. Espera a JEFE.</p>${btn('No soy yo','salir()')}`;
   }else if(s.fase=='encuesta'){
     const i=Object.keys(D.votos?.[me]||{}).length;
-    if(jefe)h+='<h2>Encuesta en curso</h2>'+lista(true)+btn('Iniciar el juego','iniciar()');
+    if(jefe)h+='<h2>Encuesta en curso</h2>'+lista(true)+btn('Iniciar el juego','iniciar()',enLinea()<2);
     else if(i<30)h+=`<p>${i+1} de 30</p><h2>¿Quién sería más probable que ${esc(preguntas()[i])}?</h2><p>Elige quién recibe <b>${pick?'1 punto':'2 puntos'}</b></p><div class="g op">${OPC.map(k=>btn(k,`votar('${k}')`,k==pick)).join('')}</div>`+(pick?btn('Cambiar mi primera elección','pick=null;render()'):'');
     else h+='<h2>Terminaste. Mira la pantalla.</h2>';
+  }else if(s.fase=='nombres'){
+    const mi=['A','B'].find(e=>s.equipos[e].includes(me)),puesto=e=>s.nombres?.[e]?`<h2>${tn(s,e)}</h2><p>Nombre puesto por ${nom(s.autor[e])}</p>`:`<p>${nom(s.autor[e])} está inventando el nombre…</p>`;
+    if(jefe)h+='<h2>Nombres de los equipos</h2>'+['A','B'].map(e=>`<div class="t">${puesto(e)}<small>${s.equipos[e].map(nom).join(', ')}</small></div>`).join('')+btn('Comenzar preguntas','comenzar()');
+    else if(!mi)h+='<h2>Los equipos se están preparando</h2>';
+    else if(s.autor[mi]==me&&!s.nombres?.[mi])h+=`<h2>Te tocó nombrar a tu equipo</h2><input id="nom" maxlength="20" placeholder="Nombre del equipo" value="${esc(borrNom)}" oninput="borrNom=this.value">`+btn('Poner nombre','ponerNombre()');
+    else h+='<p>Tu equipo</p><div class="t">'+puesto(mi)+`<small>${s.equipos[mi].map(nom).join(', ')}</small></div>`;
   }else if(s.fase=='juego'){
     const t=turno(s),fin=s.step=='fin',mi=['A','B'].find(e=>s.equipos[e].includes(me));
     h+=`<p>Juego ${s.g+1}, pregunta ${s.q+1} de 10</p><h2>¿Quién sería más probable que ${esc(preguntas()[s.g*10+s.q])}?</h2><div class="g">`
-    +['A','B'].map(e=>`<div class="r ${s.control==e?'sel':''}"><span>${T[e]}<br><small>${s.equipos[e].map(nom).join(', ')}</small></span><span data-m="${e}">${s.marcador[e]}</span></div>`).join('')
+    +['A','B'].map(e=>`<div class="r ${s.control==e?'sel':''}"><span>${tn(s,e)}<br><small>${s.equipos[e].map(nom).join(', ')}${s.nombres?.[e]?`<br>Nombre puesto por ${nom(s.autor[e])}`:''}</small></span><span data-m="${e}">${s.marcador[e]}</span></div>`).join('')
     +`</div><div class="t"><h2>Pozo: ${s.pozo}</h2><small>100 personas encuestadas</small>`+(s.tab||[]).map((r,i)=>{const v=s.rev?.['r'+i];return `<div class="r ${fin&&!v?'off':''}" ${v?`data-v="${s.g}-${s.q}-${i}"`:''}><span>${v||fin?esc(r.k):i+1}</span><span>${v||fin?r.p:'•'}</span></div>`}).join('')+`</div><div class="marc"><div class="x">${'✖'.repeat(s.strikes)}</div>${t?'<div id="reloj"></div>':''}</div>`;
-    if(fin)h+=`<h2>Puntos para ${T[s.gano]}</h2>`;
-    else if(!t)h+=jefe?'<h2>¿Qué equipo empieza?</h2>'+['A','B'].map(e=>btn('Turno de '+T[e],`darTurno('${e}')`)).join(''):'<h2>Esperen la señal de JEFE</h2>';
+    if(fin)h+=`<h2>Puntos para ${tn(s,s.gano)}</h2>`;
+    else if(!t)h+=jefe?'<h2>¿Qué equipo empieza?</h2>'+['A','B'].map(e=>btn('Turno de '+tn(s,e),`darTurno('${e}')`)).join(''):'<h2>Esperen la señal de JEFE</h2>';
     else{
       h+=`<h2>${s.step=='robo'?'Robo: dialoguen, elige ':'Turno de '}${nom(t)}</h2>`;
       if(mi==s.control)h+=`<div class="g op">${OPC.map(k=>btn(k,`responder('${k}',me)`,t!=me||s.dichos?.[k])).join('')}</div>`;
