@@ -518,36 +518,36 @@ const firebaseConfig={
   messagingSenderId:"73990658693",
   appId:"1:73990658693:web:1cce498a5ece8ba60827ec"
 };
-const P=`sea un policía encubierto
-sea el verdadero Santa Claus
-sea millonario en secreto
-sea el Grinch disfrazado
-sea el villano de una telenovela
-sea el duende que pierde los regalos
-sea un espía y se delate solo
-se quede atorado en la chimenea
-tenga una doble vida como cantante de banda
-espíe los regalos antes de la medianoche
-sea un superhéroe y pierda la capa
-se pelee con las luces del árbol y pierda
-sea un extraterrestre haciéndose pasar por humano
-rompa la piñata y se quede con todos los dulces
-sea heredero de un castillo y no lo haya contado
-pida posada y no se sepa ni un verso
-sea un luchador enmascarado los fines de semana
-se coma las galletas de Santa
-sea el jefe secreto de los chismes de la familia
-envuelva un regalo como si fuera un tamal
-sea famoso en internet sin que nadie lo sepa
-haga llorar a todos con su discurso navideño
-sea un vampiro que no aguanta el ponche con canela
-se duerma antes de que den las doce
-sea un detective para descubrir quién se comió el pastel
-tire el árbol de Navidad por accidente
-sea agente secreto disfrazado de vendedor de tamales
-renuncie como reno porque Santa no paga aguinaldo
-sea el galán o la diva de una novela turca
-siga celebrando Navidad hasta febrero`.split('\n');
+const P=`se coma el recalentado antes que nadie
+llegue tarde a la cena de Navidad
+se quede dormido antes de las 12
+pierda las llaves
+regale algo que le regalaron
+llore viendo una película
+queme la cena
+se gaste el aguinaldo en un día
+cante más fuerte en el karaoke
+sobreviva a un apocalipsis zombi
+abra los regalos antes de tiempo
+se haga famoso
+diga "ya voy llegando" sin haber salido
+se disfrace de Santa sin que se lo pidan
+se ría en un momento serio
+rompa una esfera del árbol
+se gane la lotería y no le diga a nadie
+se pierda en el súper
+desaparezca a la hora de lavar los trastes
+se tome mil fotos con el árbol
+se sirva tres veces ponche
+hable con su mascota como si fuera persona
+deje las compras navideñas al último
+arme el drama en la cena
+olvide un cumpleaños
+se termine los dulces de la piñata
+gane una discusión sin tener la razón
+se ponga a bailar primero
+adopte un reno si pudiera
+esté en el celular toda la noche`.split('\n');
 
 let D={},guarda=firebaseConfig.projectId?localStorage:sessionStorage,listo=!firebaseConfig.projectId,me=guarda.u||'',pick=null,editando=false,set,vista='';const vistas=new Set();
 const OPC=['Areli','Claudia','Copo','Gris','Hilda','Jareth','José Luis','Juli','Karev','Matías','Naza','Neymar','Omar','Roberto','Sofi','Uriel','Valeria'];
@@ -555,7 +555,7 @@ const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const users=()=>D.users||{},nom=k=>esc(users()[k]?.nombre||'');
 const jugadores=()=>Object.keys(users()).filter(k=>k!='jefe');
-const preguntas=()=>D.preguntas3||P;
+const preguntas=()=>D.preguntas||P;
 const btn=(t,f,dis)=>`<button onclick="${f}" ${dis?'disabled':''}>${t}</button>`;
 
 // Base de datos: set(ruta, funciónDeCambio)
@@ -564,7 +564,7 @@ if(firebaseConfig.projectId){
   const db=firebase.firestore(),R=db.doc('juego/partida'),falla=e=>alert('No se pudo guardar: '+e.message);
   const leer=(o,a)=>a.reduce((x,k)=>x?.[k],o)??null;
   set=(p,f)=>{const a=p.split('/');
-    if(p=='estado'||p=='tablero')return db.runTransaction(async t=>{const d=await t.get(R),v=f(d.data()?.[p]??null);
+    if(p=='estado'||p=='tab')return db.runTransaction(async t=>{const d=await t.get(R),v=f(d.data()?.[p]??null);
       if(v===undefined||(v===null&&p=='estado'))return;
       if(v===null){if(d.exists)t.update(R,{[p]:firebase.firestore.FieldValue.delete()});return}
       d.exists?t.update(R,{[p]:v}):t.set(R,{[p]:v})}).catch(falla);
@@ -596,9 +596,9 @@ function entrar(){
   set('estado',s=>s||{fase:'registro'});
 }
 function votar(k){
-  const i=Object.keys(D.votos2?.[me]||{}).length;
+  const i=Object.keys(D.votos?.[me]||{}).length;
   if(!pick){pick=k;return render()}
-  const a=pick;pick=null;set(`votos2/${me}/${i}`,()=>({a,b:k}));
+  const a=pick;pick=null;set(`votos/${me}/${i}`,()=>({a,b:k}));
 }
 var vivos={},prev=null,borr=[],hoja=0;
 const T={A:'Rubí',B:'Esmeralda'},otro=t=>t=='A'?'B':'A';
@@ -609,7 +609,7 @@ function telon(t,sub,fiesta){
 }
 telon('Las Rocas Dijeron','Edición Navidad');
 function tablero(q){
-  const c={};Object.values(D.votos2||{}).forEach(v=>{const r=v[q];if(r)[[r.a,2],[r.b,1]].forEach(([k,p])=>OPC.includes(k)&&(c[k]=(c[k]||0)+p))});
+  const c={};Object.values(D.votos||{}).forEach(v=>{const r=v[q];if(r)[[r.a,2],[r.b,1]].forEach(([k,p])=>OPC.includes(k)&&(c[k]=(c[k]||0)+p))});
   // los votos se convierten a "100 personas encuestadas" (suman 100 exactos)
   const total=Object.values(c).reduce((a,b)=>a+b,0);if(!total)return [];
   const l=Object.entries(c).map(([k,v])=>({k,p:Math.floor(v*100/total),resto:v*100%total})).sort((a,b)=>b.p-a.p||b.resto-a.resto||a.k.localeCompare(b.k));
@@ -671,17 +671,17 @@ function siguiente(){
   estado(x=>{x.fase=x.g==2?'fin':'corte'});
 }
 const nuevoJuego=()=>estado(s=>{equipos(s);nombrar(s,s.g+1)});
-function baja(k){if(confirm('¿Dar de baja a '+users()[k].nombre+'?')){set('votos2/'+k,()=>null);set('users/'+k,()=>null)}}
+function baja(k){if(confirm('¿Dar de baja a '+users()[k].nombre+'?')){set('votos/'+k,()=>null);set('users/'+k,()=>null)}}
 function reiniciar(){
   if(!confirm('¿Borrar votos y puntos?'))return;
-  set('votos2',()=>null);jugadores().forEach(k=>{set(`users/${k}/puntos`,()=>0);set(`users/${k}/historial`,()=>null);set(`users/${k}/bolsa`,()=>null)});set('tablero',()=>null);set('estado',()=>({fase:'registro'}));
+  set('votos',()=>null);jugadores().forEach(k=>{set(`users/${k}/puntos`,()=>0);set(`users/${k}/historial`,()=>null);set(`users/${k}/regalos`,()=>null)});set('tab',()=>null);set('estado',()=>({fase:'registro'}));
 }
 function editar(){editando=true;borr=[...preguntas()];hoja=0;pintar()}
 const tomar=()=>document.querySelectorAll('[data-q]').forEach(e=>borr[e.dataset.q]=e.value.trim());
 function irHoja(h){tomar();hoja=h;pintar()}
 function subir(i){tomar();[borr[i-1],borr[i]]=[borr[i],borr[i-1]];pintar()}
 function cerrarEditor(){editando=false;render()}
-function guardar(){tomar();if(borr.some(q=>!q))return alert('Hay preguntas vacías');set('preguntas3',()=>borr);cerrarEditor()}
+function guardar(){tomar();if(borr.some(q=>!q))return alert('Hay preguntas vacías');set('preguntas',()=>borr);cerrarEditor()}
 function pintar(){
   $('app').className='';
   $('app').innerHTML='<h1>Preguntas</h1><div class="sub">¿Quién sería más probable que…?</div>'
@@ -689,7 +689,7 @@ function pintar(){
   +borr.slice(hoja*10,hoja*10+10).map((q,n)=>{const i=hoja*10+n;return `<div class="r"><b>${n+1}</b><input data-q="${i}" value="${esc(q)}" maxlength="90">${btn('↑',`subir(${i})`,!n)}</div>`}).join('')
   +btn('Guardar cambios','guardar()')+btn('Cancelar','cerrarEditor()')+btn('Restaurar originales','borr=[...P];pintar()');
 }
-const lista=conBaja=>jugadores().map(k=>`<div class="r"><span class="${Date.now()-vivos[k]<60000?'on-line':'off-line'}">${nom(k)}</span><span>${conBaja?Object.keys(D.votos2?.[k]||{}).length+'/30 ':''}${btn('Dar de baja',`baja('${k}')`)}</span></div>`).join('');
+const lista=conBaja=>jugadores().map(k=>`<div class="r"><span class="${Date.now()-vivos[k]<60000?'on-line':'off-line'}">${nom(k)}</span><span>${conBaja?Object.keys(D.votos?.[k]||{}).length+'/30 ':''}${btn('Dar de baja',`baja('${k}')`)}</span></div>`).join('');
 const orden=()=>jugadores().sort((a,b)=>users()[b].puntos-users()[a].puntos);
 const ranking=()=>orden().map((k,i)=>`<div class="r ${i?'':'sel'}"><span>${i+1}. ${nom(k)}<br><small>${Object.entries(users()[k].historial||{}).map(([g,p])=>`Juego ${+g+1}: ${p}`).join(', ')}</small></span><span>${users()[k].puntos}</span></div>`).join('');
 const segDe=s=>s.step=='robo'?30:15;
@@ -874,7 +874,7 @@ const rgOrden=s=>Object.keys(s.rg.plan).filter(k=>users()[k]&&s.rg.lista?.[k]?.l
 const rgRevisar=()=>estado(s=>{if(s.fase=='rg_adivinar'){s.rg.rev={p:0,n:0};s.fase='rg_revision'}});
 function rgAvanzar(r,p){
   const a=D.estado;
-  if(a.fase=='rg_revision'&&a.rg.r==r&&a.rg.rev.p==p&&p+1>=rgOrden(a).length)rgOrden(a).forEach(k=>set('users/'+k,u=>({...u,bolsa:{...u.bolsa,[rid(a)]:rgPuntos(a,k)}})));
+  if(a.fase=='rg_revision'&&a.rg.r==r&&a.rg.rev.p==p&&p+1>=rgOrden(a).length)rgOrden(a).forEach(k=>set('users/'+k,u=>({...u,regalos:{...u.regalos,[rid(a)]:rgPuntos(a,k)}})));
   estado(s=>{
     if(s.fase!='rg_revision'||s.rg.r!=r||s.rg.rev.p!=p)return;
     if(p+1<rgOrden(s).length){s.rg.rev={p:p+1,n:0};return}
@@ -963,13 +963,13 @@ function rgRender(s,jefe,h){
 // ===== Juego 3: Tablero 3D =====
 const META=24,COLORES=[0xef4444,0x3b82f6,0x22c55e,0xeab308,0xa855f7,0xec4899,0x14b8a6,0xf97316,0xf4efe3,0x8b5a2b];
 const CASILLAS=['Salida','Ponche','Piñata','Buñuelos','Tamales','Villancico','Posada','Esferas','Luces','Nacimiento','Aguinaldo','Pavo','Pausa','Reno','Trineo','Muñeco','Regalos','Bacalao','Romeritos','Turrón','Colación','Estrella','Brindis','Santa'];
-const banco=k=>Object.values(users()[k]?.bolsa||{}).reduce((a,b)=>a+b,0);
-const tbDatos=()=>({pos:{},gas:{},ficha:{},log:[],precio:{a:100,r:100},ganador:null,...D.tablero});
+const banco=k=>(users()[k]?.puntos||0)+Object.values(users()[k]?.regalos||{}).reduce((a,b)=>a+b,0);
+const tbDatos=()=>({pos:{},gas:{},ficha:{},log:[],precio:{a:100,r:100},ganador:null,...D.tab});
 const saldo=(k,t=tbDatos())=>banco(k)-(t.gas[k]||0);
 const fichaDe=(k,t=tbDatos())=>t.ficha[k]||AVAILABLE_SKINS[Math.max(0,Object.keys(users()).filter(x=>x!='jefe').sort().indexOf(k))%AVAILABLE_SKINS.length].id;
 const colorDe=k=>COLORES[Math.max(0,jugadores().sort().indexOf(k))%COLORES.length];
 let borrTb={a:0,q:'',r:0},tbLog=null;
-const tbCambiar=f=>set('tablero',x=>{const t={pos:{},gas:{},ficha:{},log:[],precio:{a:100,r:100},ganador:null,...JSON.parse(JSON.stringify(x||{}))};return f(t)===false?undefined:t});
+const tbCambiar=f=>set('tab',x=>{const t={pos:{},gas:{},ficha:{},log:[],precio:{a:100,r:100},ganador:null,...JSON.parse(JSON.stringify(x||{}))};return f(t)===false?undefined:t});
 const tbAbrir=()=>estado(s=>{if(s.fase=='tablero')return;const antes=JSON.parse(JSON.stringify(s));Object.keys(s).forEach(x=>delete s[x]);Object.assign(s,{fase:'tablero',antes})});
 const tbSalir=()=>estado(s=>{if(s.fase!='tablero')return;const a=s.antes||{fase:'registro'};Object.keys(s).forEach(x=>delete s[x]);Object.assign(s,a)});
 const tbFicha=id=>tbCambiar(t=>{t.ficha[me]=id});
@@ -1066,7 +1066,7 @@ function tbPanel(t,jefe){
   h+=`<p>Avanzar: ${t.precio.a} pts por casilla · Atrasar a alguien: ${t.precio.r} pts por casilla</p>`;
   if(!jefe){
     const s_=saldo(me,t),libres=id=>jugadores().length>AVAILABLE_SKINS.length||!jugadores().some(k=>k!=me&&t.ficha[k]==id);
-    h+=`<div class="t"><h2>Tienes ${s_} puntos</h2><small>Ganados en el juego de presupuestos</small><p>Vas en la casilla ${t.pos[me]||0} de ${META}</p>`;
+    h+=`<div class="t"><h2>Tienes ${s_} puntos</h2><p>Vas en la casilla ${t.pos[me]||0} de ${META}</p>`;
     if(!t.ganador){
       const maxA=Math.min(META-(t.pos[me]||0),Math.floor(s_/t.precio.a));
       const otros=lista.filter(k=>k!=me&&t.pos[k]>0);if(!otros.includes(borrTb.q))borrTb.q='';
@@ -1119,7 +1119,7 @@ function render(){
     h+=`<h2>Jugadores: ${jugadores().length}</h2>`;
     h+=jefe?'<div id="qr"></div>'+lista()+btn('Cerrar registro y abrir encuesta',"estado(s=>{s.fase='encuesta'})",enLinea()<2)+btn('Editar preguntas','editar()'):`<p>${jugadores().map(nom).join(', ')}</p><p>Ya estás dentro. Espera a JEFE.</p>${btn('No soy yo','salir()')}`;
   }else if(s.fase=='encuesta'){
-    const i=Object.keys(D.votos2?.[me]||{}).length;
+    const i=Object.keys(D.votos?.[me]||{}).length;
     if(jefe)h+='<h2>Encuesta en curso</h2>'+lista(true)+btn('Iniciar el juego','iniciar()',enLinea()<2);
     else if(i<30)h+=`<p>${i+1} de 30</p><h2>¿Quién sería más probable que ${esc(preguntas()[i])}?</h2><p>Elige quién recibe <b>${pick?'1 punto':'2 puntos'}</b></p><div class="g op">${OPC.map(k=>btn(k,`votar('${k}')`,k==pick)).join('')}</div>`+(pick?btn('Cambiar mi primera elección','pick=null;render()'):'');
     else h+='<h2>Terminaste. Mira la pantalla.</h2>';
@@ -1155,7 +1155,7 @@ function render(){
   }
   if(jefe)h+='<p>'+btn('Juego 2: Regalos','rgEmpezar()')+btn('Tablero 3D','tbAbrir()')+btn('Reiniciar juego','reiniciar()')+'</p>';
   $('app').innerHTML=h;
-  const key=[s.fase,s.g,s.q,s.step,s.fase=='encuesta'&&Object.keys(D.votos2?.[me]||{}).length].join();
+  const key=[s.fase,s.g,s.q,s.step,s.fase=='encuesta'&&Object.keys(D.votos?.[me]||{}).length].join();
   $('app').className=key!=vista?'in':'';vista=key;
   document.querySelectorAll('[data-v]').forEach(e=>{if(!vistas.has(e.dataset.v)){vistas.add(e.dataset.v);e.classList.add('flip')}});
   document.body.className=s.fase=='juego'?'juego':'';
