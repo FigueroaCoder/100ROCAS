@@ -14,7 +14,7 @@ h1,h2{font-family:'Cormorant Garamond',serif;line-height:1.15;text-wrap:balance}
 h1{font-size:clamp(32px,6vw,54px);margin:0;background:linear-gradient(100deg,#b8934a,#fff0c4,#b8934a);-webkit-background-clip:text;background-clip:text;color:transparent}
 h1+.sub{color:var(--g);margin:2px 0 26px;padding-bottom:18px;border-bottom:1px solid var(--l)}
 h2{font-size:clamp(24px,4vw,34px);margin:20px 0}
-button,input,textarea{font:600 16px Manrope,sans-serif;border-radius:8px;border:1px solid var(--l);background:#ffffff0a;color:var(--i);padding:14px 22px;margin:5px;transition:.25s var(--e)}
+button,input,textarea,select{font:600 16px Manrope,sans-serif;border-radius:8px;border:1px solid var(--l);background:#ffffff0a;color:var(--i);padding:14px 22px;margin:5px;transition:.25s var(--e)}
 button{cursor:pointer}button:hover:enabled{border-color:var(--g);transform:translateY(-2px);box-shadow:0 8px 24px #0007}
 button:active:enabled{transform:scale(.97)}button:disabled{opacity:.3;cursor:default}
 :focus-visible{outline:2px solid var(--g);outline-offset:2px}
@@ -70,6 +70,7 @@ body{isolation:isolate}@keyframes luces{to{transform:rotate(360deg)}}
 .tiembla{animation:tiembla .5s}@keyframes tiembla{20%,60%{transform:translateX(-16px)}40%,80%{transform:translateX(16px)}}
 .juego .t{animation:marco 3s ease-in-out infinite}@keyframes marco{50%{box-shadow:0 0 46px #d8b76a66}}
 #son{position:fixed;right:8px;bottom:8px;z-index:12}#son button{padding:6px 10px;font-size:13px}
+select{width:100%;max-width:420px}option{background:#2b0510}input[maxlength="80"]{width:100%;max-width:420px}
 /* tema tinto */
 body{background:radial-gradient(120% 80% at 50% 0,#8a1836,#4a0a1c 45%,#1c030a) fixed #1c030a;border-top-width:3px}
 body:after{background:conic-gradient(from 0deg,transparent,#f0d99918 25deg,transparent 50deg,transparent 120deg,#ff5a7a1c 145deg,transparent 170deg,transparent 240deg,#f0d99918 265deg,transparent 290deg)}
@@ -374,8 +375,15 @@ function contar(){
     const paso=t=>{const p=Math.max(0,Math.min(1,(t-t0)/900));e.textContent=Math.round(de+(a-de)*p);if(p<1)requestAnimationFrame(paso)};paso(t0)});
 }
 function escenas(s){
-  const a=prev;prev={fase:s.fase,g:s.g,q:s.q,step:s.step,x:s.strikes,r:Object.keys(s.rev||{}).length,p:s.pozo};
+  const a=prev;prev={fase:s.fase,g:s.g,q:s.q,step:s.step,x:s.strikes,r:Object.keys(s.rev||{}).length,p:s.pozo,rr:s.rg?.r};
   if(!a)return;
+  if(s.fase.startsWith('rg_')){
+    if(a.fase!=s.fase||a.rr!=s.rg.r){
+      if(s.fase=='rg_fin'){sonido('gana');chispas(150);telon(rgGanadores(s),'Quien más conoce a todos',true)}
+      else{sonido('pasa');telon(s.fase=='rg_escribir'?'¿Quién regala qué?':'Ronda '+(s.rg.r+1),s.fase=='rg_escribir'?'Escribe tus 3 regalos':'Adivina quién y a quién')}
+    }
+    return;
+  }
   if(s.fase=='juego'){
     const r=Object.keys(s.rev||{}).length;
     if(a.fase=='juego'&&a.q==s.q){
@@ -395,12 +403,118 @@ function escenas(s){
     else telon(A==B?'Empate':'Gana '+tn(s,A>B?'A':'B'),A+' a '+B,true);
   }
 }
+// ===== Juego 2: ¿Quién regala qué? =====
+const MONTOS=[[10,20,50,80,100,150,200,250,300,400],[500,650,800,1000,1200,1500,2000,2500,3000,4000,5000,7500],[10000,15000,20000,35000,50000,100000,250000,500000,1000000,2000000,5000000,10000000]];
+const RONDAS=5;
+const pesos=m=>m>=1e6?'$'+m/1e6+(m==1e6?' millón':' millones'):'$'+m.toLocaleString('es-MX');
+const azar=a=>{const l=[...a];for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]]}return l};
+const limpio=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+let borrRg={},borrAd={};
+function rgEmpezar(){
+  if(enLinea()<3)return alert('Se necesitan al menos 3 jugadores en línea');
+  if(!confirm('¿Empezar el juego de regalos?'))return;
+  estado(s=>{
+    const antes=s.fase.startsWith('rg_')?s.antes:JSON.parse(JSON.stringify(s)),plan={};
+    jugadores().forEach(k=>{
+      const yo=limpio(users()[k].nombre),otros=OPC.filter(o=>yo!=limpio(o)&&!yo.startsWith(limpio(o)+' '));
+      const quien=azar(otros).slice(0,3),montos=azar(MONTOS.map(g=>azar(g)[0]));
+      plan[k]=quien.map((a,i)=>({a,m:montos[i]}));
+    });
+    Object.keys(s).forEach(x=>delete s[x]);
+    Object.assign(s,{fase:'rg_escribir',antes,rg:{id:Date.now(),plan,r:0}});
+  });
+}
+const rgSalir=()=>confirm('¿Salir del juego de regalos?')&&estado(s=>{const a=s.antes||{fase:'registro'};Object.keys(s).forEach(x=>delete s[x]);Object.assign(s,a)});
+const rgEnvio=(s,k)=>{const x=D.rgR?.[k];return x?.id==s.rg.id?x.t:null};
+const rgResp=(s,k,r)=>{const x=D.rgG?.[k]?.[r];return x?.id==s.rg.id?x.g:null};
+// un regalo se identifica como "jugador|numero"
+function rgDato(s,id){const [k,i]=id.split('|');return {de:k,...s.rg.plan[k][i],t:rgEnvio(s,k)?.[i]||''}}
+function rgAdivinar(){
+  estado(s=>{
+    if(s.fase!='rg_escribir')return;
+    const todos=Object.keys(s.rg.plan).flatMap(k=>rgEnvio(s,k)?[0,1,2].map(i=>k+'|'+i):[]);
+    const listas={};
+    Object.keys(s.rg.plan).forEach(k=>{
+      const l=azar(todos.filter(id=>id.split('|')[0]!=k)),n=Math.min(3,l.length);listas[k]={};
+      for(let r=0;r<RONDAS;r++)listas[k][r]=Array.from({length:n},(_,i)=>l[(r*n+i)%l.length]);
+    });
+    s.rg.listas=listas;s.rg.r=0;s.fase='rg_adivinar';
+  });
+}
+const rgSiguiente=r=>estado(s=>{if(s.fase!='rg_adivinar'||s.rg.r!=r)return;if(r<RONDAS-1)s.rg.r++;else s.fase='rg_fin'});
+function rgMandar(){
+  const s=D.estado;if(s.fase!='rg_escribir')return;
+  const t=[0,1,2].map(i=>(borrRg[s.rg.id+'|'+i]||'').trim());
+  if(t.some(x=>!x))return alert('Escribe los 3 regalos');
+  document.activeElement?.blur();set('rgR/'+me,()=>({id:s.rg.id,t}));
+}
+function rgContestar(){
+  const s=D.estado;if(s.fase!='rg_adivinar')return;
+  const r=s.rg.r,l=s.rg.listas[me]?.[r]||[];
+  const g=l.map((_,i)=>({d:borrAd[[s.rg.id,r,i,'d']]||'',p:borrAd[[s.rg.id,r,i,'p']]||''}));
+  if(g.some(x=>!x.d||!x.p)&&!confirm('Te faltan respuestas. ¿Enviar así?'))return;
+  set(`rgG/${me}/${r}`,()=>({id:s.rg.id,g}));
+}
+function rgPuntos(s,k,r){
+  const l=s.rg.listas?.[k]?.[r]||[],g=rgResp(s,k,r)||[];
+  return l.reduce((total,id,i)=>{const d=rgDato(s,id),x=g[i]||{},n=(x.d==d.de)+(x.p==d.a);return total+(n==2?500:n==1?100:0)},0);
+}
+function rgTabla(s,hasta){
+  const rondas=Array.from({length:hasta},(_,r)=>r);
+  const l=Object.keys(s.rg.plan).filter(k=>users()[k]).map(k=>{const p=rondas.map(r=>rgPuntos(s,k,r));return {k,p,t:p.reduce((a,b)=>a+b,0)}}).sort((a,b)=>b.t-a.t);
+  return l.map(x=>`<div class="r ${x.t&&x.t==l[0].t?'sel':''}"><span>${1+l.filter(y=>y.t>x.t).length}. ${nom(x.k)}<br><small>${x.p.map((p,r)=>`Ronda ${r+1}: ${p}`).join(', ')}</small></span><span>${x.t}</span></div>`).join('');
+}
+function rgGanadores(s){
+  const l=Object.keys(s.rg.plan).filter(k=>users()[k]).map(k=>({k,t:[0,1,2,3,4].reduce((a,r)=>a+rgPuntos(s,k,r),0)}));
+  const max=Math.max(...l.map(x=>x.t));return l.filter(x=>x.t==max).map(x=>nom(x.k)).join(' y ');
+}
+const rgEstados=listo_=>Object.keys(D.estado.rg.plan).filter(k=>users()[k]).map(k=>`<div class="r ${listo_(k)?'sel':''}"><span>${nom(k)}</span><span>${listo_(k)?'✔':'…'}</span></div>`).join('');
+function rgRender(s,jefe,h){
+  const app=$('app'),r=s.rg.r,id=s.rg.id;
+  const enviado=s.fase=='rg_escribir'?!!rgEnvio(s,me):!!rgResp(s,me,r);
+  // el jugador no se redibuja mientras escribe o elige
+  const key=[s.fase,id,r,enviado].join();
+  if(!jefe&&app.dataset.rg==key)return;
+  app.dataset.rg=key;document.body.className='';app.style.zoom='';
+  h=h.replace('Edición Navidad','¿Quién regala qué?');
+  const plan=s.rg.plan[me];
+  if(s.fase=='rg_escribir'){
+    if(jefe){
+      const faltan=Object.keys(s.rg.plan).some(k=>users()[k]&&!rgEnvio(s,k));
+      h+='<h2>Escribiendo regalos</h2>'+rgEstados(k=>rgEnvio(s,k))+btn('Empezar a adivinar','rgAdivinar()',faltan)+(faltan?btn('Empezar sin esperar',"confirm('Faltan jugadores. ¿Empezar así?')&&rgAdivinar()"):'');
+    }else if(!plan)h+='<h2>Mira la pantalla</h2>';
+    else if(enviado)h+='<h2>Regalos enviados. Espera a los demás.</h2>';
+    else h+='<h2>¿Qué le regalarías?</h2>'+plan.map((x,i)=>`<div class="t"><h2>${x.a}</h2><p>Presupuesto: <b>${pesos(x.m)}</b></p><input maxlength="80" placeholder="Tu regalo" value="${esc(borrRg[id+'|'+i]||'')}" oninput="borrRg['${id}|${i}']=this.value"></div>`).join('')+btn('Enviar regalos','rgMandar()');
+  }else if(s.fase=='rg_adivinar'){
+    h+=`<h2>Ronda ${r+1} de ${RONDAS}</h2>`;
+    if(jefe){
+      h+=rgEstados(k=>rgResp(s,k,r))+btn(r<RONDAS-1?'Siguiente ronda':'Ver ganador',`rgSiguiente(${r})`)+(r?'<h2>Puntos</h2>'+rgTabla(s,r):'');
+    }else{
+      const l=s.rg.listas[me]?.[r];
+      if(!l)h+='<h2>Mira la pantalla</h2>';
+      else if(enviado)h+='<h2>Respuestas enviadas. Espera a los demás.</h2>'+(r?rgTabla(s,r):'');
+      else{
+        const dan=Object.keys(s.rg.plan).filter(k=>k!=me&&users()[k]&&rgEnvio(s,k));
+        const lista=(i,c,titulo,ops)=>{const k=[id,r,i,c].join();return `<select aria-label="${titulo}" onchange="borrAd['${k}']=this.value"><option value="">${titulo}</option>${ops.map(([v,n])=>`<option value="${v}" ${borrAd[k]==v?'selected':''}>${n}</option>`).join('')}</select>`};
+        h+=l.map((g,i)=>{const d=rgDato(s,g);return `<div class="t"><p>Presupuesto: <b>${pesos(d.m)}</b></p><h2>${esc(d.t)}</h2>${lista(i,'d','¿Quién lo regala?',dan.map(k=>[esc(k),nom(k)]))}${lista(i,'p','¿A quién?',OPC.map(o=>[o,o]))}</div>`}).join('')+btn('Enviar respuestas','rgContestar()');
+      }
+    }
+  }else{
+    h+=`<h2>Quien más conoce a todos: ${rgGanadores(s)}</h2>`+rgTabla(s,RONDAS)+'<h2>Las respuestas</h2>'
+      +Object.keys(s.rg.plan).filter(k=>users()[k]&&rgEnvio(s,k)).map(k=>`<div class="t"><h2>${nom(k)}</h2>${s.rg.plan[k].map((x,i)=>`<div class="r"><span>${x.a}: ${esc(rgEnvio(s,k)[i])}</span><span>${pesos(x.m)}</span></div>`).join('')}</div>`).join('');
+    if(jefe)h+=btn('Jugar otra vez','rgEmpezar()');
+  }
+  if(jefe)h+='<p>'+btn('Salir de regalos','rgSalir()')+'</p>';
+  app.innerHTML=h;app.className='';
+}
 function render(){
   if(!listo)return;
   const s=D.estado||{fase:'registro'},jefe=me=='jefe';
   if(users()[me])escenas(s);
   if(editando||(s.fase=='nombres'&&!s.nombres&&document.activeElement?.id=='nom'))return;
   let h='<h1>Las Rocas Dijeron</h1><div class="sub">Edición Navidad</div>';
+  if(users()[me]&&s.fase.startsWith('rg_'))return rgRender(s,jefe,h);
+  delete $('app').dataset.rg;
   if(!users()[me]){
     if($('n'))return;
     $('app').innerHTML=h+'<input id="n" placeholder="Tu nombre"><input id="p" type="password" placeholder="Clave">'+btn('Entrar','entrar()');return;
@@ -443,7 +557,7 @@ function render(){
     h+=`<h2>${s.fase=='fin'?'Clasificación final':'Puntos individuales'}</h2>${ranking()}`;
     if(jefe&&s.fase=='corte')h+=btn('Armar nuevos equipos','nuevoJuego()');
   }
-  if(jefe)h+='<p>'+btn('Reiniciar juego','reiniciar()')+'</p>';
+  if(jefe)h+='<p>'+btn('Juego 2: Regalos','rgEmpezar()')+btn('Reiniciar juego','reiniciar()')+'</p>';
   $('app').innerHTML=h;
   const key=[s.fase,s.g,s.q,s.step,s.fase=='encuesta'&&Object.keys(D.votos?.[me]||{}).length].join();
   $('app').className=key!=vista?'in':'';vista=key;
