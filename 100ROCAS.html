@@ -1305,14 +1305,14 @@ const C=firebase.firestore().collection('presencia'),TIEMPO=90,VER=2,MOSTRAR=6;
 const $=id=>document.getElementById(id),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const falla=e=>alert('No se pudo guardar: '+e.message);
 const put=(id,d,merge=true)=>C.doc('dib_'+id).set(d,{merge}).catch(falla);
-let D={},me=localStorage.dibU||'',sel=[],foto=null,nombre='',vista='',reloj=null,AC;
+let D={},me='',sel=[],foto=null,nombre='',vista='',reloj=null,AC;
 const E=()=>D.estado||{fase:'registro'};
 const ids=p=>Object.keys(D).filter(k=>k.startsWith(p)).sort();
 const users=()=>ids('u_').map(k=>k.slice(2));
 const nom=u=>esc(D['u_'+u]?.nombre||u);
 const banco=()=>FIJOS.map((x,i)=>({id:'f'+i,...x}));
 const ref=per=>FIJOS[+per.id.slice(1)]?.img;
-let vk='',vt;
+let vk='',vt,alta=false;
 const btn=(t,f,x='')=>`<button onclick="${f}" ${x}>${t}</button>`;
 const dib=(r,u)=>D[`d_${r}_${u}`]?.img;
 const votos=(r,u)=>D[`v_${r}_${u}`]||{};
@@ -1363,8 +1363,11 @@ function cuenta(){
 function render(){
  const s=E(),a=me=='jefe';
  if(s.fase=='dibujar')cuenta();else{clearInterval(reloj);reloj=null}
- if(me&&!a&&!D['u_'+me])me='';
- if(!me){if(vista!='login'){vista='login';$('app').innerHTML='<h1>Dibuja de memoria</h1><input id="n" placeholder="Tu nombre"><input id="p" type="password" placeholder="Clave"><br>'+btn('Entrar','entrar()')}return}
+ const ses=parent.sesion?.(),aviso=t=>{vista='';$('app').innerHTML='<h1>Dibuja de memoria</h1><p>'+t+'</p>'};
+ if(!ses){me='';return aviso('Primero entra con tu nombre en la sección 100 Rocas.')}
+ if(me!=ses.k){me=ses.k;vista='';return render()}
+ if(!a&&!D['u_'+me]){if(s.fase!='registro')return aviso('El juego de dibujo ya comenzó. Entrarás cuando abra el siguiente.');
+  if(!alta){alta=true;put('u_'+me,{nombre:ses.n}).then(()=>{alta=false;render()})}return aviso('Entrando…')}
  let h='<h1>Dibuja de memoria</h1>',r=s.r,per=s.per?.[r];
  if(s.fase=='registro'){
   if(a)h+=`<p>Jugadores: ${users().map(nom).join(', ')||'ninguno'}</p><h2>Juego ${(s.per?.length||0)/5+1} de 3: elige 5 personajes (${sel.length}/5)</h2><div class="dgrid">`
@@ -1387,7 +1390,7 @@ function render(){
   h+=`<h2>${esc(per.n)}: ¿de quién era?</h2><img class="dg" style="max-height:30vh" src="${ref(per)}" alt=""><div class="dgrid">`+[...s.orden].sort((x,y)=>pts(r,y)-pts(r,x)).map(u=>`<div class="dc"><img src="${dib(r,u)}" alt=""><br>${nom(u)}: <b>${pts(r,u)}</b></div>`).join('')+'</div><h2>Tabla general</h2>'+tabla(r)+(a?btn(r%5<4?'Siguiente personaje':'Ver ganador','sigCat()'):'');
  }else{const n=s.per.length,t=users().map(u=>({u,p:[0,1,2,3,4].reduce((x,i)=>x+pts(n-5+i,u),0)})),m=Math.max(...t.map(x=>x.p));
   h+=`<h2>Ganador del juego ${n/5}: ${t.filter(x=>x.p==m).map(x=>nom(x.u)).join(' y ')} (${m} pts)</h2><h2>Tabla acumulada</h2>`+tabla(n-1)+(a&&n<15?btn('Siguiente juego',"put('estado',{fase:'registro'})"):'')}
- h+='<p>'+(a?btn('Reiniciar','reiniciar()'):'')+btn('Salir','salir()')+'</p>';
+ h+='<p>'+(a?btn('Reiniciar','reiniciar()'):'')+'</p>';
  if(h!=vista){vista=h;$('app').innerHTML=h;if(s.fase=='dibujar'&&!reloj)cuenta()}
  if(a&&s.fase=='votar'){
   const k=s.r+'-'+s.i;$('vc').textContent=`Votos: ${Object.keys(votos(s.r,s.orden[s.i])).length} de ${users().length-1}`;
@@ -1397,11 +1400,13 @@ function render(){
 </script><script>for(let i=0;i<45;i++){const e=document.createElement('i');e.className='copo';const z=2+Math.random()*5;e.style.cssText=`left:${Math.random()*100}vw;width:${z}px;height:${z}px;animation-duration:${8+Math.random()*12}s;animation-delay:-${Math.random()*20}s`;document.body.append(e)}</script></template>
 <nav id="secc" style="position:fixed;left:8px;bottom:8px;z-index:9999;display:flex;gap:6px"><button id="sR" onclick="seccion(0)">100 Rocas</button><button id="sD" onclick="seccion(1)">Dibujo</button></nav>
 <script>
+const sesion=()=>me&&users()[me]?{k:me,n:users()[me].nombre}:null;
+window.sesion=sesion;
 function seccion(n){
   let f=document.getElementById('dibF');
   if(n&&!f){f=document.createElement('iframe');f.id='dibF';f.title='Dibuja de memoria';f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9998;background:#07110f';
     f.srcdoc='<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+document.getElementById('dibT').innerHTML;document.body.append(f)}
-  if(f)f.style.display=n?'block':'none';
+  if(f){f.style.display=n?'block':'none';if(n)f.contentWindow.render?.()}
   sR.style.background=n?'#10231d':'#6b5726';sD.style.background=n?'#6b5726':'#10231d';
 }
 seccion(0);
