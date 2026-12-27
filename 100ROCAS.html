@@ -558,7 +558,7 @@ function abrirBanco(i){tomar();cambiando=i;pintar();scrollTo(0,0)}
 function elegir(n){const q=libres()[n];if(q)borr[cambiando]=q;cambiando=null;pintar()}
 function volver(){cambiando=null;pintar()}
 let D={},guarda=firebaseConfig.projectId?localStorage:sessionStorage,listo=!firebaseConfig.projectId,me=guarda.u||'',pick=null,editando=false,set,vista='';const vistas=new Set();
-const OPC=['Areli','Claudia','Gris','Hilda','Jareth','José Luis','Juli','Karev','Matías','Naza','Neymar','Omar','Roberto','Sofi','Uriel','Valeria'];
+const OPC=['Beto','Carlos','Areli','Ximena','Martha','Roberto','Aldair','Don Manuel','Doña Elena'];
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const users=()=>D.users||{},nom=k=>esc(users()[k]?.nombre||'');
